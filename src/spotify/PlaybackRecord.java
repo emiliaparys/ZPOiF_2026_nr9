@@ -9,4 +9,6 @@ public record PlaybackRecord (
     String artistName,
     long durationMs,
     Instant playedAt,
-    boolean skipped) {}
+    boolean skipped,
+    String contextType // tu bedzie album playlista itp
+    ) {}
