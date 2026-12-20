@@ -1,8 +1,7 @@
 package spotify;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.Duration;
+import java.util.*;
 
 public class StatsCalculator {
 
@@ -14,23 +13,102 @@ public class StatsCalculator {
         return sum;
     }
 
-    public boolean isSkipped(){
-        //sprawdza czy piosenka zostala pominieta
-        return false;
+    //czy odtworzony utwór został pominięty
+    public boolean isSkipped(PlaybackRecord earlier, PlaybackRecord later){
+        if (earlier == null) {
+            return false;
+        }
+        if (earlier.skipped()) {
+            return true;
+        }
+        if (later == null || earlier.playedAt() == null || later.playedAt() == null) {
+            return false;
+        }
+
+        long elapsedMs = Duration.between(earlier.playedAt(), later.playedAt()).toMillis();
+        if (elapsedMs < 0) {
+            return false;
+        }
+
+        long thresholdMs = (long) (earlier.durationMs() * 0.8);
+        return elapsedMs < thresholdMs;
     }
 
-    public String howNiche(){
-        //decyduje jak niszowy jest artysta
-        return null;
+    //jak popularnych słuchamy wykonawców
+    public String howPopular(List<PlaybackRecord> records, Map<String, Integer> artistPopularity){
+        if (records == null || records.isEmpty()) {
+            return "Brak danych o odtworzeniach.";
+        }
+
+        Set<String> seenArtists = new LinkedHashSet<>();
+        StringBuilder result = new StringBuilder();
+
+        for (PlaybackRecord r : records) {
+            if (r.artistID() == null || r.artistID().isBlank() || !seenArtists.add(r.artistID())) {
+                continue;
+            }
+
+            Integer popularity = (artistPopularity != null) ? artistPopularity.get(r.artistID()) : null;
+            String label;
+            if (popularity == null || popularity < 0) {
+                label = "brak danych";
+            } else if (popularity < 50_000) {
+                label = "słabo znany (" + popularity + " obserwujących)";
+            } else if (popularity < 500_000) {
+                label = "średnio znany (" + popularity + " obserwujących)";
+            } else if (popularity < 5_000_000) {
+                label = "popularny (" + popularity + " obserwujących)";
+            } else {
+                label = "mainstream (" + popularity + " obserwujących)";
+            }
+
+            result.append(r.artistName())
+                    .append(" -> ")
+                    .append(label)
+                    .append("\n");
+        }
+
+        return result.toString();
     }
 
-    public String whoSkipped(){
-        //kogo najczesciej skipujesz
-        return null;
+    //kogo najczęściej pomijamy
+    public String whoSkipped(List<PlaybackRecord> records) {
+        if (records == null || records.size() < 2) {
+            return "Za mało danych, aby określić pominięcia.";
+        }
+
+        Map<String, Integer> skipCounts = new HashMap<>();
+
+        for (int i = 0; i < records.size() - 1; i++) {
+            PlaybackRecord later = records.get(i);
+            PlaybackRecord earlier = records.get(i + 1);
+
+            if (isSkipped(earlier, later)) {
+                String artist = (earlier.artistName() == null || earlier.artistName().isBlank())
+                        ? "Nieznany artysta"
+                        : earlier.artistName();
+                skipCounts.put(artist, skipCounts.getOrDefault(artist, 0) + 1);
+            }
+        }
+
+        if (skipCounts.isEmpty()) {
+            return "Nie wykryto żadnych pominiętych utworów.";
+        }
+
+        String mostSkippedArtist = null;
+        int maxSkips = 0;
+        for (Map.Entry<String, Integer> entry : skipCounts.entrySet()) {
+            if (entry.getValue() > maxSkips) {
+                maxSkips = entry.getValue();
+                mostSkippedArtist = entry.getKey();
+            }
+        }
+
+        return mostSkippedArtist + " (pominięto: " + maxSkips + " razy)";
     }
 
 
-    //jakiego gatunka jaka piosenka
+    //jakiego gatunku jest piosenka
     public String whatGenre(List<PlaybackRecord> records) {
         if (records == null || records.isEmpty()) {
             return "Brak danych o odtworzeniach.";
