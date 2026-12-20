@@ -13,6 +13,8 @@ public class Main {
 
         List<PlaybackRecord> records = client.parseRecentlyPlayed(json);
 
+        StatsCalculator calculator = new StatsCalculator();
+
         System.out.println("Pobrano utworów: " + records.size());
         for (PlaybackRecord r : records) {
             System.out.println("- " + r.artistName() + " — " + r.trackName()
@@ -29,8 +31,13 @@ public class Main {
             System.out.println("W tej chwili nic nie gra w Spotify.");
         }
 
-        StatsCalculator calculator = new StatsCalculator();
         long totalMs = calculator.totalDurationMs(records);
         System.out.println("Łączny czas słuchania: " + (totalMs / 1000) + " s");
+
+        String albumInfo = calculator.inAlbum(records);
+        System.out.println("Czy piosenki były słuchane w ramach albumu:\n" + albumInfo);
+
+        String genres = calculator.whatGenre(records);
+        System.out.println("Gatunki przesłuchanych utworów:\n" + genres);
     }
 }

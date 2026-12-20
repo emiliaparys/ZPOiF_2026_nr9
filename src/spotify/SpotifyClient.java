@@ -17,6 +17,8 @@ public class SpotifyClient {
             "https://api.spotify.com/v1/me/player/recently-played?limit=10";
     private static final String TOKEN_URL =
             "https://accounts.spotify.com/api/token";
+    private static final String ARTIST_URL =
+            "https://api.spotify.com/v1/artists/";
 
     private final HttpClient httpClient;
     private final String clientId;
@@ -127,10 +129,18 @@ public class SpotifyClient {
 
             Instant playedAt = Instant.parse(playedAtStr);
 
+            String genre;
+            try {
+                genre = fetchArtistGenres(artistId);
+            } catch (Exception e) {
+                genre = "Nieznany gatunek";
+            }
+
             records.add(new PlaybackRecord(
                     trackId, trackName, artistId, artistName,
-                    durationMs, playedAt, false, contextType
+                    durationMs, playedAt, false, contextType, genre
             ));
+
 
             searchFrom = playedAtIndex + 10;
         }
@@ -164,10 +174,18 @@ public class SpotifyClient {
         // W currently-playing pole "context" jest na początku odpowiedzi (przed "item")
         String contextType = extractContextType(json, 0, itemIndex);
 
+        String genre;
+        try {
+            genre = fetchArtistGenres(artistId);
+        } catch (Exception e) {
+            genre = "Nieznany gatunek";
+        }
+
         return new PlaybackRecord(
                 trackId, trackName, artistId, artistName,
-                durationMs, Instant.now(), false, contextType
+                durationMs, Instant.now(), false, contextType, genre
         );
+
     }
 
     private String extractContextType(String json, int fromIndex, int toIndex) {
@@ -292,4 +310,61 @@ public class SpotifyClient {
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
+
+    public String fetchArtistGenres(String artistId) throws IOException, InterruptedException {
+        if (artistId == null || artistId.isBlank()) {
+            return "Nieznany gatunek";
+        }
+        if (accessToken == null || accessToken.isBlank()) {
+            refreshAccessToken();
+        }
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(ARTIST_URL + artistId))
+                .header("Authorization", "Bearer " + accessToken)
+                .GET()
+                .build();
+
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() == 401) {
+            refreshAccessToken();
+            request = HttpRequest.newBuilder()
+                    .uri(URI.create(ARTIST_URL + artistId))
+                    .header("Authorization", "Bearer " + accessToken)
+                    .GET()
+                    .build();
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+
+        if (response.statusCode() != 200) {
+            throw new IOException("Błąd pobierania artysty, kod HTTP: " + response.statusCode());
+        }
+
+
+        return extractGenres(response.body());
+    }
+
+    private String extractGenres(String json) {
+        int genresIndex = json.indexOf("\"genres\"");
+        if (genresIndex == -1) {
+            return "Nieznany gatunek";
+        }
+        int bracketStart = json.indexOf('[', genresIndex);
+        int bracketEnd = json.indexOf(']', bracketStart);
+        if (bracketStart == -1 || bracketEnd == -1) {
+            return "Nieznany gatunek";
+        }
+
+        String insideBrackets = json.substring(bracketStart + 1, bracketEnd).trim();
+        if (insideBrackets.isEmpty()) {
+            return "Nieznany gatunek";
+        }
+
+
+
+        // Zamienia np. "pop","dance pop" na: pop, dance pop
+        return insideBrackets.replace("\"", "").replace(",", ", ");
+    }
+
 }
