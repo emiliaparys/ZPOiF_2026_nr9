@@ -26,13 +26,13 @@ public class Main {
 
         if (current != null) {
             System.out.println("Teraz gra: " + current.artistName() + " — " + current.trackName()
-                    + " (" + (current.durationMs() / 1000) + " s)");
+                    + " (" + (current.durationMs() / 1000) + " s)\n");
         } else {
-            System.out.println("W tej chwili nic nie gra w Spotify.");
+            System.out.println("W tej chwili nic nie gra w Spotify.\n");
         }
 
         long totalMs = calculator.totalDurationMs(records);
-        System.out.println("Łączny czas słuchania: " + (totalMs / 1000) + " s");
+        System.out.println("Łączny czas słuchania: " + (totalMs / 1000) + " s\n");
 
         String albumInfo = calculator.inAlbum(records);
         System.out.println("Czy piosenki były słuchane w ramach albumu:\n" + albumInfo);

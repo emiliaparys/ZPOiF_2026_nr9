@@ -136,10 +136,13 @@ public class SpotifyClient {
                 genre = "Nieznany gatunek";
             }
 
+            String albumId = extractAlbumId(json, trackIndex, playedAtIndex);
+
             records.add(new PlaybackRecord(
                     trackId, trackName, artistId, artistName,
-                    durationMs, playedAt, false, contextType, genre
+                    durationMs, playedAt, false, contextType, genre, albumId
             ));
+
 
 
             searchFrom = playedAtIndex + 10;
@@ -181,9 +184,11 @@ public class SpotifyClient {
             genre = "Nieznany gatunek";
         }
 
+        String albumId = extractAlbumId(json, itemIndex, -1);
+
         return new PlaybackRecord(
                 trackId, trackName, artistId, artistName,
-                durationMs, Instant.now(), false, contextType, genre
+                durationMs, Instant.now(), false, contextType, genre, albumId
         );
 
     }
@@ -341,6 +346,18 @@ public class SpotifyClient {
         }
 
         return extractJsonValue(response.body(), "primaryGenreName");
+    }
+    private String extractAlbumId(String json, int fromIndex, int toIndex) {
+        int uriIndex = json.indexOf("spotify:album:", fromIndex);
+        if (uriIndex == -1 || (toIndex != -1 && uriIndex > toIndex)) {
+            return "";
+        }
+        int start = uriIndex + "spotify:album:".length();
+        int end = json.indexOf('"', start);
+        if (end == -1) {
+            return "";
+        }
+        return json.substring(start, end);
     }
 
 }

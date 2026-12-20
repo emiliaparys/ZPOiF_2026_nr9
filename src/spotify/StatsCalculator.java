@@ -59,13 +59,36 @@ public class StatsCalculator {
         }
 
         StringBuilder result = new StringBuilder();
-        for (PlaybackRecord r : records) {
-            boolean fromAlbum = "album".equalsIgnoreCase(r.contextType());
-            result.append(r.trackName())
+        for (int i = 0; i < records.size(); i++) {
+            PlaybackRecord current = records.get(i);
+            String currentAlbum = current.albumId();
+            int streak = 0;
+
+            if (currentAlbum != null && !currentAlbum.isBlank()) {
+                streak = 1;
+
+                // Zliczanie sąsiednich utworów z tego samego albumu przed bieżącym
+                int left = i - 1;
+                while (left >= 0 && currentAlbum.equals(records.get(left).albumId())) {
+                    streak++;
+                    left--;
+                }
+
+                // Zliczanie sąsiednich utworów z tego samego albumu po bieżącym
+                int right = i + 1;
+                while (right < records.size() && currentAlbum.equals(records.get(right).albumId())) {
+                    streak++;
+                    right++;
+                }
+            }
+
+            boolean inAlbumSequence = streak >= 3;
+
+            result.append(current.trackName())
                     .append(" (")
-                    .append(r.artistName())
+                    .append(current.artistName())
                     .append(") -> ")
-                    .append(fromAlbum ? "Tak (z albumu)" : "Nie")
+                    .append(inAlbumSequence ? "Tak" : "Nie")
                     .append("\n");
         }
         return result.toString();
