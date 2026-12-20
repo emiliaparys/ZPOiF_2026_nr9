@@ -131,7 +131,7 @@ public class SpotifyClient {
 
             String genre;
             try {
-                genre = fetchArtistGenres(artistId);
+                genre = fetchGenreFromItunes(artistName, trackName);
             } catch (Exception e) {
                 genre = "Nieznany gatunek";
             }
@@ -176,7 +176,7 @@ public class SpotifyClient {
 
         String genre;
         try {
-            genre = fetchArtistGenres(artistId);
+            genre = fetchGenreFromItunes(artistName, trackName);
         } catch (Exception e) {
             genre = "Nieznany gatunek";
         }
@@ -311,60 +311,36 @@ public class SpotifyClient {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    public String fetchArtistGenres(String artistId) throws IOException, InterruptedException {
-        if (artistId == null || artistId.isBlank()) {
+    public String fetchGenreFromItunes(String artistName, String trackName) throws IOException, InterruptedException {
+        if (artistName == null || artistName.isBlank()) {
             return "Nieznany gatunek";
         }
-        if (accessToken == null || accessToken.isBlank()) {
-            refreshAccessToken();
+
+        // 1. Próba po artyście i tytule utworu
+        String genre = queryItunesGenre(artistName + " " + trackName);
+
+        // 2. Fallback: jeśli tytuł miał dopiski (np. Extended Version) i nic nie znalazło, szukamy po samym artyście
+        if (genre.isBlank()) {
+            genre = queryItunesGenre(artistName);
         }
 
+        return genre.isBlank() ? "Nieznany gatunek" : genre;
+    }
+
+    private String queryItunesGenre(String term) throws IOException, InterruptedException {
+        String url = "https://itunes.apple.com/search?term=" + encode(term) + "&entity=song&limit=1";
+
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(ARTIST_URL + artistId))
-                .header("Authorization", "Bearer " + accessToken)
+                .uri(URI.create(url))
                 .GET()
                 .build();
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
-        if (response.statusCode() == 401) {
-            refreshAccessToken();
-            request = HttpRequest.newBuilder()
-                    .uri(URI.create(ARTIST_URL + artistId))
-                    .header("Authorization", "Bearer " + accessToken)
-                    .GET()
-                    .build();
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        }
-
         if (response.statusCode() != 200) {
-            throw new IOException("Błąd pobierania artysty, kod HTTP: " + response.statusCode());
+            return "";
         }
 
-
-        return extractGenres(response.body());
-    }
-
-    private String extractGenres(String json) {
-        int genresIndex = json.indexOf("\"genres\"");
-        if (genresIndex == -1) {
-            return "Nieznany gatunek";
-        }
-        int bracketStart = json.indexOf('[', genresIndex);
-        int bracketEnd = json.indexOf(']', bracketStart);
-        if (bracketStart == -1 || bracketEnd == -1) {
-            return "Nieznany gatunek";
-        }
-
-        String insideBrackets = json.substring(bracketStart + 1, bracketEnd).trim();
-        if (insideBrackets.isEmpty()) {
-            return "Nieznany gatunek";
-        }
-
-
-
-        // Zamienia np. "pop","dance pop" na: pop, dance pop
-        return insideBrackets.replace("\"", "").replace(",", ", ");
+        return extractJsonValue(response.body(), "primaryGenreName");
     }
 
 }
