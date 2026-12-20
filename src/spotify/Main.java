@@ -82,7 +82,9 @@ public class Main {
             if (r.artistID() != null && !r.artistID().isBlank() && !popularityMap.containsKey(r.artistID())) {
                 popularityMap.put(r.artistID(), client.fetchArtistPopularity(r.artistName()));
             }
+
         }
+
         String popularityInfo = calculator.howPopular(records, popularityMap);
         System.out.println("Jak znani są przesłuchani artyści:\n" + popularityInfo);
     }

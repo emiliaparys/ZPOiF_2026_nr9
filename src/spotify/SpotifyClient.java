@@ -365,25 +365,39 @@ public class SpotifyClient {
             return -1;
         }
 
-        String url = "https://api.deezer.com/search/artist?q=" + encode(artistName) + "&limit=1";
-
+        String url = "https://api.deezer.com/search/artist?q=" + encode(artistName) + "&limit=5";
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .GET()
                 .build();
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
         if (response.statusCode() != 200) {
             return -1;
         }
 
         String body = response.body();
-        if (!body.contains("\"nb_fan\"")) {
-            return -1;
+        int searchFrom = 0;
+        while (true) {
+            int nameIndex = body.indexOf("\"name\"", searchFrom);
+            if (nameIndex == -1) {
+                break;
+            }
+
+            String foundName = extractJsonValueFrom(body, "name", nameIndex);
+            int nbFanIndex = body.indexOf("\"nb_fan\"", nameIndex);
+            if (nbFanIndex == -1) {
+                break;
+            }
+
+            if (foundName.equalsIgnoreCase(artistName.trim())) {
+                return (int) extractJsonLongFrom(body, "nb_fan", nbFanIndex);
+            }
+
+            searchFrom = nbFanIndex + 8;
         }
 
-        return (int) extractJsonLongFrom(body, "nb_fan", 0);
+        return -1;
     }
 
 }

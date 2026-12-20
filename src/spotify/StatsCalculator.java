@@ -52,11 +52,11 @@ public class StatsCalculator {
             String label;
             if (popularity == null || popularity < 0) {
                 label = "brak danych";
-            } else if (popularity < 50_000) {
-                label = "słabo znany (" + popularity + " obserwujących)";
-            } else if (popularity < 500_000) {
-                label = "średnio znany (" + popularity + " obserwujących)";
-            } else if (popularity < 5_000_000) {
+            } else if (popularity < 5_000) {
+                label = "mega undergroundowy (" + popularity + " obserwujących)";
+            } else if (popularity < 30_000) {
+                label = "dość niszowy (" + popularity + " obserwujących)";
+            } else if (popularity < 300_000) {
                 label = "popularny (" + popularity + " obserwujących)";
             } else {
                 label = "mainstream (" + popularity + " obserwujących)";
