@@ -360,4 +360,30 @@ public class SpotifyClient {
         return json.substring(start, end);
     }
 
+    public int fetchArtistPopularity(String artistName) throws IOException, InterruptedException {
+        if (artistName == null || artistName.isBlank()) {
+            return -1;
+        }
+
+        String url = "https://api.deezer.com/search/artist?q=" + encode(artistName) + "&limit=1";
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .GET()
+                .build();
+
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() != 200) {
+            return -1;
+        }
+
+        String body = response.body();
+        if (!body.contains("\"nb_fan\"")) {
+            return -1;
+        }
+
+        return (int) extractJsonLongFrom(body, "nb_fan", 0);
+    }
+
 }
