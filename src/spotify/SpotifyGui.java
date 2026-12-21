@@ -3,7 +3,9 @@ package spotify;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class SpotifyGui extends JFrame {
 
@@ -15,11 +17,14 @@ public class SpotifyGui extends JFrame {
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel mainPanel = new JPanel(cardLayout);
-
+    private JTextArea tracksArea;
     private JLabel titleLabel;
     private JTextArea statsArea;
+
     private String currentUserName;
     private String currentToken;
+    private javax.swing.Timer loadingTimer;
+    private volatile boolean isLoading = false;
 
     public SpotifyGui(String clientId, String clientSecret,
                       String tosiaToken, String emilkaToken, String wojtekToken) {
@@ -30,7 +35,7 @@ public class SpotifyGui extends JFrame {
         this.wojtekToken = wojtekToken;
 
         setTitle("Spotify Stats — Projekt Java");
-        setSize(520, 480);
+        setSize(900, 560);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -91,78 +96,175 @@ public class SpotifyGui extends JFrame {
         titleLabel.setForeground(new Color(30, 215, 96));
         panel.add(titleLabel, BorderLayout.NORTH);
 
+        JPanel contentPanel = new JPanel(new GridLayout(1, 2, 15, 0));
+        contentPanel.setOpaque(false);
+
+        // --- LEWY PANEL: Lista piosenek ---
+        tracksArea = new JTextArea();
+        tracksArea.setEditable(false);
+        tracksArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        tracksArea.setBackground(new Color(35, 35, 35));
+        tracksArea.setForeground(Color.WHITE);
+        tracksArea.setBorder(new EmptyBorder(12, 12, 12, 12));
+
+        JScrollPane tracksScroll = new JScrollPane(tracksArea);
+        tracksScroll.setBorder(BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(60, 60, 60)),
+                "Ostatnie utwory",
+                0, 0,
+                new Font("SansSerif", Font.BOLD, 13),
+                new Color(30, 215, 96)
+        ));
+        tracksScroll.setOpaque(false);
+
+        // --- PRAWY PANEL: Statystyki ---
         statsArea = new JTextArea();
         statsArea.setEditable(false);
-        statsArea.setFont(new Font("Monospaced", Font.PLAIN, 14));
+        statsArea.setLineWrap(true);
+        statsArea.setWrapStyleWord(true);
+        statsArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
         statsArea.setBackground(new Color(35, 35, 35));
         statsArea.setForeground(Color.WHITE);
-        statsArea.setBorder(new EmptyBorder(15, 15, 15, 15));
+        statsArea.setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        JScrollPane scrollPane = new JScrollPane(statsArea);
-        scrollPane.setBorder(BorderFactory.createLineBorder(new Color(60, 60, 60)));
-        panel.add(scrollPane, BorderLayout.CENTER);
+        JScrollPane statsScroll = new JScrollPane(statsArea);
+        statsScroll.setBorder(BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(60, 60, 60)),
+                "Statystyki",
+                0, 0,
+                new Font("SansSerif", Font.BOLD, 13),
+                new Color(30, 215, 96)
+        ));
+        statsScroll.setOpaque(false);
 
+        contentPanel.add(tracksScroll);
+        contentPanel.add(statsScroll);
+        panel.add(contentPanel, BorderLayout.CENTER);
+
+        // Przyciski na dole
+        JPanel bottomButtons = getJPanel();
+        panel.add(bottomButtons, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private JPanel getJPanel() {
         JPanel bottomButtons = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
         bottomButtons.setOpaque(false);
 
         JButton backBtn = new JButton("← Zmień użytkownika");
         backBtn.addActionListener(e -> cardLayout.show(mainPanel, "SELECT"));
+        backBtn.addActionListener(e -> {
+            isLoading = false;
+            if (loadingTimer != null) {
+                loadingTimer.stop();
+            }
+            cardLayout.show(mainPanel, "SELECT");
+        });
 
         JButton refreshBtn = new JButton("↻ Odśwież");
         refreshBtn.addActionListener(e -> loadAndShowStats());
 
         bottomButtons.add(backBtn);
         bottomButtons.add(refreshBtn);
-        panel.add(bottomButtons, BorderLayout.SOUTH);
-
-        return panel;
+        return bottomButtons;
     }
 
     // Pobieranie danych i wyliczanie statystyk
     private void loadAndShowStats() {
         titleLabel.setText("Statystyki: " + currentUserName);
-        statsArea.setText("Pobieranie danych ze Spotify...");
+        tracksArea.setText("Pobieranie listy utworów.");
+        statsArea.setText("Wyliczanie statystyk.");
         cardLayout.show(mainPanel, "STATS");
 
-        // Osobny wątek, żeby okno nie zawieszało się podczas zapytania do API
+        if (loadingTimer != null && loadingTimer.isRunning()) {
+            loadingTimer.stop();
+        }
+
+        isLoading = true;
+        final int[] dots = {2}; // startujemy od 2, bo 1 kropkę ustawiliśmy wyżej
+        loadingTimer = new javax.swing.Timer(400, e -> {
+            if (!isLoading) {
+                ((javax.swing.Timer) e.getSource()).stop();
+                return;
+            }
+            String suffix = ".".repeat(dots[0]);
+            tracksArea.setText("Pobieranie listy utworów" + suffix);
+            statsArea.setText("Wyliczanie statystyk" + suffix);
+            dots[0] = (dots[0] % 3) + 1;
+        });
+        loadingTimer.start();
+
         new Thread(() -> {
             try {
                 SpotifyClient client = new SpotifyClient(clientId, clientSecret, currentToken);
                 String json = client.fetchRecentlyPlayedJson();
                 List<PlaybackRecord> records = client.parseRecentlyPlayed(json);
 
+
                 StatsCalculator calculator = new StatsCalculator();
                 long totalMs = calculator.totalDurationMs(records);
                 long totalSeconds = totalMs / 1000;
                 long minutes = totalSeconds / 60;
                 long seconds = totalSeconds % 60;
-
-                StringBuilder sb = new StringBuilder();
-                sb.append("Liczba odtworzeń : ").append(records.size()).append("\n");
-                sb.append("Łączny czas      : ").append(minutes).append(" min ").append(seconds).append(" s\n");
-
-                // Tutaj łatwo dopiszesz kolejne statystyki z StatsCalculator, np.:
-                // sb.append("Najczęściej pomijany : ").append(calculator.whoSkipped(records)).append("\n");
-
-                sb.append("\n--- Ostatnie utwory ---\n");
+                Map<String, Integer> artistPopularity = new HashMap<>();
                 for (PlaybackRecord r : records) {
-                    sb.append("• ").append(r.artistName())
-                            .append(" — ").append(r.trackName())
+                    String artistId = r.artistID();
+                    if (artistId != null && !artistId.isBlank() && !artistPopularity.containsKey(artistId)) {
+                        int fans = client.fetchArtistPopularity(r.artistName());
+                        artistPopularity.put(artistId, fans);
+                    }
+                }
+
+                // 1. Tekst do LEWEGO panelu (lista utworów)
+                StringBuilder tracksSb = new StringBuilder();
+                int lp = 1;
+                for (PlaybackRecord r : records) {
+                    tracksSb.append(lp++).append(". ")
+                            .append(r.artistName()).append(" — ")
+                            .append(r.trackName())
                             .append(" (").append(r.durationMs() / 1000).append(" s)\n");
                 }
 
-                SwingUtilities.invokeLater(() -> statsArea.setText(sb.toString()));
+                // 2. Tekst do PRAWEGO panelu (statystyki)
+                StringBuilder statsSb = new StringBuilder();
+                statsSb.append("Liczba odtworzeń : ").append(records.size()).append("\n");
+                statsSb.append("Łączny czas : ").append(minutes).append(" min ").append(seconds).append(" s\n\n");
+                statsSb.append("Ranga niszowości:\n")
+                        .append(calculator.userNicheRank(records, artistPopularity)).append("\n");
+                statsSb.append("\nTop gatunek: ").append(calculator.topGenre(records)).append("\n");
+                statsSb.append("\nTop artysta: ").append(calculator.topArtist(records)).append("\n");
+                statsSb.append("\nSłuchane w albumie: ").append(calculator.albumListeningPercent(records)).append("\n");
+
+                SwingUtilities.invokeLater(() -> {
+                    tracksArea.setText(tracksSb.toString());
+                    tracksArea.setCaretPosition(0);
+                    statsArea.setText(statsSb.toString());
+                    statsArea.setCaretPosition(0);
+                });
+                SwingUtilities.invokeLater(() -> {
+                    isLoading = false;
+                    if (loadingTimer != null) {
+                        loadingTimer.stop();
+                    }
+                    tracksArea.setText(tracksSb.toString());
+                    tracksArea.setCaretPosition(0);
+                    statsArea.setText(statsSb.toString());
+                    statsArea.setCaretPosition(0);
+                });
 
             } catch (Exception ex) {
-                SwingUtilities.invokeLater(() ->
-                        statsArea.setText("Błąd podczas pobierania danych:\n" + ex.getMessage())
-                );
+                SwingUtilities.invokeLater(() -> {
+                    isLoading = false;
+                    if (loadingTimer != null) {
+                        loadingTimer.stop();
+                    }
+                    tracksArea.setText("Błąd.");
+                    statsArea.setText("Błąd podczas pobierania danych:\n" + ex.getMessage());
+                });
             }
         }).start();
     }
 }
 
-//do skopiowania: SwingUtilities.invokeLater(() ->
-//                new SpotifyGui(clientId, clientSecret, tosia, emilka, wojtek).setVisible(true)
-//        );
 

@@ -14,7 +14,7 @@ import java.util.List;
 public class SpotifyClient {
 
     private static final String RECENTLY_PLAYED_URL =
-            "https://api.spotify.com/v1/me/player/recently-played?limit=10";
+            "https://api.spotify.com/v1/me/player/recently-played?limit=50";
     private static final String TOKEN_URL =
             "https://accounts.spotify.com/api/token";
     private static final String ARTIST_URL =
@@ -124,7 +124,7 @@ public class SpotifyClient {
             String playedAtStr = extractJsonValueFrom(json, "played_at", playedAtIndex);
 
             // Wyciągamy contextType ("album", "playlist", "artist" albo "")
-            int nextTrackIndex = json.indexOf("\"track\"", playedAtIndex + 10);
+            int nextTrackIndex = json.indexOf("\"track\"", playedAtIndex + 50);
             String contextType = extractContextType(json, playedAtIndex, nextTrackIndex);
 
             Instant playedAt = Instant.parse(playedAtStr);
@@ -145,7 +145,7 @@ public class SpotifyClient {
 
 
 
-            searchFrom = playedAtIndex + 10;
+            searchFrom = playedAtIndex + 50;
         }
 
         return records;

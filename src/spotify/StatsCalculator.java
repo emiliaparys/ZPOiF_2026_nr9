@@ -130,6 +130,146 @@ public class StatsCalculator {
         return result.toString();
     }
 
+    // jaki jest najczęściej słuchany gatunek
+    public String topGenre(List<PlaybackRecord> records) {
+        if (records == null || records.isEmpty()) {
+            return "Brak danych o gatunkach.";
+        }
+
+        Map<String, Integer> genreCounts = new HashMap<>();
+        for (PlaybackRecord r : records) {
+            String genre = r.genre();
+            if (genre == null || genre.isBlank() || genre.equalsIgnoreCase("Nieznany gatunek")) {
+                continue;
+            }
+            genreCounts.put(genre, genreCounts.getOrDefault(genre, 0) + 1);
+        }
+
+        if (genreCounts.isEmpty()) {
+            return "Nieznany gatunek";
+        }
+
+        String bestGenre = null;
+        int maxCount = 0;
+        for (Map.Entry<String, Integer> entry : genreCounts.entrySet()) {
+            if (entry.getValue() > maxCount) {
+                maxCount = entry.getValue();
+                bestGenre = entry.getKey();
+            }
+        }
+
+        return bestGenre + " (" + maxCount + " utworów)";
+    }
+
+    // jaki jest najczęściej słuchany artysta
+    public String topArtist(List<PlaybackRecord> records) {
+        if (records == null || records.isEmpty()) {
+            return "Brak danych o artystach.";
+        }
+
+        Map<String, Integer> artistCounts = new HashMap<>();
+        for (PlaybackRecord r : records) {
+            String artist = r.artistName();
+            if (artist == null || artist.isBlank()) {
+                continue;
+            }
+            artistCounts.put(artist, artistCounts.getOrDefault(artist, 0) + 1);
+        }
+
+        if (artistCounts.isEmpty()) {
+            return "Brak danych o artystach.";
+        }
+
+        String bestArtist = null;
+        int maxCount = 0;
+        for (Map.Entry<String, Integer> entry : artistCounts.entrySet()) {
+            if (entry.getValue() > maxCount) {
+                maxCount = entry.getValue();
+                bestArtist = entry.getKey();
+            }
+        }
+
+        return bestArtist + " (" + maxCount + " odtworzeń)";
+    }
+
+    // jaki procent utworów był przesłuchany w ramach albumu (seria >= 3 z tego samego albumu)
+    public String albumListeningPercent(List<PlaybackRecord> records) {
+        if (records == null || records.isEmpty()) {
+            return "0%";
+        }
+
+        int inAlbumCount = 0;
+        for (int i = 0; i < records.size(); i++) {
+            String currentAlbum = records.get(i).albumId();
+            int streak = 0;
+
+            if (currentAlbum != null && !currentAlbum.isBlank()) {
+                streak = 1;
+
+                int left = i - 1;
+                while (left >= 0 && currentAlbum.equals(records.get(left).albumId())) {
+                    streak++;
+                    left--;
+                }
+
+                int right = i + 1;
+                while (right < records.size() && currentAlbum.equals(records.get(right).albumId())) {
+                    streak++;
+                    right++;
+                }
+            }
+
+            if (streak >= 3) {
+                inAlbumCount++;
+            }
+        }
+
+        int percent = (int) Math.round((inAlbumCount * 100.0) / records.size());
+        return percent + "% (" + inAlbumCount + "/" + records.size() + " utworów)";
+    }
+
+    // średnia popularność wszystkich słuchanych artystów + ranga niszowości użytkownika
+    public String userNicheRank(List<PlaybackRecord> records, Map<String, Integer> artistPopularity) {
+        if (records == null || records.isEmpty() || artistPopularity == null || artistPopularity.isEmpty()) {
+            return "Brak danych do określenia rangi niszowości.";
+        }
+
+        Set<String> seenArtists = new HashSet<>();
+        long sumFans = 0;
+        int countedArtists = 0;
+
+        for (PlaybackRecord r : records) {
+            String artistId = r.artistID();
+            if (artistId == null || artistId.isBlank() || !seenArtists.add(artistId)) {
+                continue;
+            }
+
+            Integer fans = artistPopularity.get(artistId);
+            if (fans != null && fans >= 0) {
+                sumFans += fans;
+                countedArtists++;
+            }
+        }
+
+        if (countedArtists == 0) {
+            return "Brak danych o fanach na Deezerze.";
+        }
+
+        long avgFans = sumFans / countedArtists;
+        String rank;
+        if (avgFans < 5_000) {
+            rank = "Mistrz undergroundu";
+        } else if (avgFans < 30_000) {
+            rank = "Niszowy słuchacz";
+        } else if (avgFans < 300_000) {
+            rank = "Eksplorator trendów";
+        } else {
+            rank = "Mainstreamowy normik";
+        }
+
+        return rank + " (śr. " + avgFans + " fanów na Deezerze, z " + countedArtists + " artystów)";
+    }
+
     //czy piosenka była przesłuchana w ramach albumu
     public String inAlbum(List<PlaybackRecord> records) {
         if (records == null || records.isEmpty()) {

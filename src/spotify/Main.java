@@ -95,5 +95,7 @@ public class Main {
 
         String popularityInfo = calculator.howPopular(records, popularityMap);
         System.out.println("Jak znani są przesłuchani artyści:\n" + popularityInfo);
+        String nicheRank = calculator.userNicheRank(records,  popularityMap);
+        System.out.println("Twój tytuł to: " + nicheRank);
     }
 }
