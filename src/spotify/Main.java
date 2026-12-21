@@ -4,14 +4,22 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
+import java.io.FileInputStream;
+import java.util.Properties;
 
 public class Main {
     static void main() throws Exception {
-        String clientId = "30a23bd7b2844bc8b370a2774ba5fef7";
-        String clientSecret = "06f4a06ee4e34ac2a5ff6cc919fb3431";
-        String tosia = "AQBR_hWATvLpz3C7eH897F1_ekhRrZ9R5RhjJSP7MOf84rnd_ARWyr9zfirEGa9hIwqH3GuZGVslEZxh-jE6wOZ2Wy1kZdcH4odkH-RJri5Fwjv6_x_tTgmVdVWGLX1lBuI";
-        String emilka = "AQC2ey3DBhLGCJAv1NcZp63au18-2ntE_bBkAOX6u7XFLPnw_PfLlz-Ak6EzeLw5N_x5XYdf4ECxThl6aOfytRmkzc0HEU1ta2k8kLiFhdh-CWrRoudgw57DSHRPKUe_duM";
-        String wojtek = "AQBM28Q70uA2AleUW0OY8-mhngnyQESZlb6VRlwHJu9j1xkfjJGG4QXzZj64Gjrg2Ev9Egti2T0X1jyXoYrxsBYmVOk5CRD4mrZlyHD6kEBCFkBKJBvEjlNYEFrhwIdQN-Y";
+
+        Properties config = new Properties();
+        try (FileInputStream fis = new FileInputStream("config.properties")) {
+            config.load(fis);
+        }
+
+        String clientId = config.getProperty("SPOTIFY_CLIENT_ID");
+        String clientSecret = config.getProperty("SPOTIFY_CLIENT_SECRET");
+        String tosia = config.getProperty("TOKEN_TOSIA");
+        String emilka = config.getProperty("TOKEN_EMILKA");
+        String wojtek = config.getProperty("TOKEN_WOJTEK");
 
         Scanner scanner = new Scanner(System.in);
         System.out.println("Kto używa programu?");
