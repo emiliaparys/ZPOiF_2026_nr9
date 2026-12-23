@@ -235,6 +235,14 @@ public class SpotifyGui extends JFrame {
                 statsSb.append("\nTop gatunek: ").append(calculator.topGenre(records)).append("\n");
                 statsSb.append("\nTop artysta: ").append(calculator.topArtist(records)).append("\n");
                 statsSb.append("\nSłuchane w albumie: ").append(calculator.albumListeningPercent(records)).append("\n");
+                String currentJson = client.fetchCurrentlyPlayingJson();
+                PlaybackRecord current = client.parseCurrentlyPlaying(currentJson);
+                if (current != null) {
+                    statsSb.append("\nTeraz gra: ").append(current.artistName()).append(" — ").append(current.trackName()).append("\n");
+                } else {
+                    statsSb.append("W tej chwili nic nie gra w Spotify.\n");
+                }
+
 
                 SwingUtilities.invokeLater(() -> {
                     tracksArea.setText(tracksSb.toString());
